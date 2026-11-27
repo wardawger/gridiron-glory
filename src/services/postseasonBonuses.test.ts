@@ -82,3 +82,27 @@ describe('captain eligibility', () => {
     expect(normal).toBeGreaterThan(cc.points);
   });
 });
+
+import { calcStatRankingBonuses } from './scoring';
+import { isRegularSeasonComplete } from './postseasonWeeks';
+
+describe('stat bonuses', () => {
+  const rosters = new Map([['u1', [{ team_id: 'A', team_name: 'Alpha' }]], ['u2', [{ team_id: 'B', team_name: 'Bravo' }]]]) as any;
+  const stats = new Map([['A', { qbr: 90 }], ['B', { qbr: 40 }]]) as any;
+  const s = normalizeScoring({ ...DEFAULT_SCORING, stat_bonus_enabled: true } as any);
+  it('lets a manual stat bonus replace the calculated one', () => {
+    const auto = calcStatRankingBonuses(rosters, stats, false, s, 15);
+    const hadQbr = auto.get('u1')!.some(b => b.stat === 'qbr');
+    expect(hadQbr).toBe(true);
+    const manual = [{ user_id: 'u1', type: 'top3_qbr', team_id: 'A' }] as any;
+    const withManual = calcStatRankingBonuses(rosters, stats, false, s, 15, manual);
+    expect(withManual.get('u1')!.some(b => b.stat === 'qbr' && b.side === 'top')).toBe(false);
+    expect(withManual.get('u2')!.length).toBe(auto.get('u2')!.length);
+  });
+  it('detects a finished regular season', () => {
+    const done: any = { A: { 1: { completed: true }, 15: { completed: true }, 17: { completed: false } } };
+    expect(isRegularSeasonComplete(done, ['A'])).toBe(true);
+    expect(isRegularSeasonComplete({ A: { 1: { completed: true }, 2: { completed: false } } } as any, ['A'])).toBe(false);
+    expect(isRegularSeasonComplete({}, ['A'])).toBe(false);
+  });
+});

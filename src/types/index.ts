@@ -641,6 +641,7 @@ export interface StatRankingBonus {
   team_id:   string;
   team_name: string;
   stat:      StatBonusCategory;
+  side:      'top' | 'bottom';
   rank:      number;   // 1 = best
   points:    number;   // +3 or -3
   value:     number;   // actual stat value

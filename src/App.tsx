@@ -204,6 +204,7 @@ function AnimatedRoutes({ lg, league, auth, cfb }: AnimatedRoutesProps) {
                 members={league.members}
                 rosters={league.rosters}
                 seasonStats={cfb.seasonStats}
+                gameData={cfb.gameData}
               />
             )
           } />

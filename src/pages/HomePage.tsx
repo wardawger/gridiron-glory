@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { LAST_SCORED_WEEK } from '../services/postseasonWeeks';
+import { LAST_SCORED_WEEK, REGULAR_SEASON_LAST_WEEK, isRegularSeasonComplete } from '../services/postseasonWeeks';
 import { Link } from 'react-router-dom';
 import { Loader2, Coins, Trophy, BarChart3, AlertTriangle } from 'lucide-react';
 import { Leaderboard } from '../components/league/Leaderboard';
@@ -30,7 +30,15 @@ export function HomePage({
   league, members, draftPicks, captainPicks, manualBonuses, spreadPicks, freeAgencyMoves, scoreCorrections,
   benchPicks, gameData, seasonStats, rankings, teams, userId, cfbLoading, cfbError,
 }: Props) {
-  const confChampComplete = league.current_week >= 15;
+  // Locks by itself once the regular season is fully played, not only when
+  // the commissioner advances the week.
+  const confChampComplete = useMemo(() => {
+    if (league.current_week >= REGULAR_SEASON_LAST_WEEK) return true;
+    const ids = new Set<string>();
+    members.forEach(m => draftPicks.filter(p => p.user_id === m.user_id).forEach(p => ids.add(p.team_id)));
+    freeAgencyMoves.forEach(m => ids.add(m.added_team_id));
+    return isRegularSeasonComplete(gameData, ids);
+  }, [league.current_week, members, draftPicks, freeAgencyMoves, gameData]);
 
   const leaderboard = useMemo(
     () => buildLeaderboard(

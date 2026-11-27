@@ -1,6 +1,7 @@
 import { useMemo, useId, useState } from 'react';
+import { REGULAR_SEASON_LAST_WEEK, isRegularSeasonComplete } from '../../services/postseasonWeeks';
 import { Award, TrendingUp, TrendingDown, ChevronDown, Users } from 'lucide-react';
-import type { League, LeagueMember, RosterEntry, TeamSeasonStats } from '../../types';
+import type { League, LeagueMember, RosterEntry, TeamSeasonStats, GameData } from '../../types';
 import { normalizeScoring } from '../../types';
 import { calcStatRankingBonuses } from '../../services/scoring';
 import { buildStatBonusBoard } from '../../services/analytics';
@@ -12,6 +13,7 @@ interface Props {
   members: LeagueMember[];
   rosters: Map<string, RosterEntry[]>;
   seasonStats: Map<string, TeamSeasonStats>;
+  gameData: GameData;
 }
 
 // Explains why a “bottom” rank can stop short of the full roster. Lives in
@@ -58,9 +60,15 @@ function BonusRow({ rank, teamLogo, teamName, ownerName, value, points, statLabe
   );
 }
 
-export function StatBonusPage({ league, members, rosters, seasonStats }: Props) {
+export function StatBonusPage({ league, members, rosters, seasonStats, gameData }: Props) {
   const uid = useId();
-  const confChampComplete = league.current_week >= 15;
+  // Same rule as the standings: locks once the regular season is fully played.
+  const confChampComplete = useMemo(() => {
+    if (league.current_week >= REGULAR_SEASON_LAST_WEEK) return true;
+    const ids = new Set<string>();
+    rosters.forEach(r => r.forEach(t => ids.add(t.team_id)));
+    return isRegularSeasonComplete(gameData, ids);
+  }, [league.current_week, rosters, gameData]);
   const scoring = useMemo(() => normalizeScoring(league.scoring), [league.scoring]);
 
   const fullBoard = useMemo(() => {

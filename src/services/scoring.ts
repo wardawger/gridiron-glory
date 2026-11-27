@@ -1,7 +1,7 @@
 import type {
   ScoringSettings, GameResult, WeeklyScore, ScoreBreakdown,
   LeaderboardEntry, LeagueMember, RosterEntry, CaptainPick,
-  GameData, ManualBonus, TeamSeasonStats, StatRankingBonus,
+  GameData, ManualBonus, TeamSeasonStats, StatRankingBonus, BonusType, StatBonusCategory,
   SpreadPick, DraftPick, FreeAgencyMove, ScoreCorrection, BenchPick,
 } from '../types';
 import { isCaptainEligibleGame } from './gameKinds';
@@ -260,12 +260,28 @@ export function calcWeeklyScore(
 const BOTTOM_STAT_ELIGIBILITY_FLOOR = 0.5;
 const BOTTOM_STAT_FLOOR_LAST_WEEK = 4;
 
+// Which stat category and side each commissioner-enterable stat bonus type
+// stands for. A manual entry replaces the matching calculated one.
+export const STAT_BONUS_TYPE_TO_CATEGORY: Partial<Record<BonusType, { cat: StatBonusCategory; side: 'top' | 'bottom' }>> = {
+  top3_qbr:             { cat: 'qbr',           side: 'top' },
+  top3_rushing_td:      { cat: 'rushing_tds',   side: 'top' },
+  top3_receiving_td:    { cat: 'receiving_tds', side: 'top' },
+  top3_int:             { cat: 'def_ints',      side: 'top' },
+  top3_sacks:           { cat: 'sacks',         side: 'top' },
+  bottom3_qbr:          { cat: 'qbr',           side: 'bottom' },
+  bottom3_rushing_td:   { cat: 'rushing_tds',   side: 'bottom' },
+  bottom3_receiving_td: { cat: 'receiving_tds', side: 'bottom' },
+  bottom3_int:          { cat: 'def_ints',      side: 'bottom' },
+  bottom3_sacks:        { cat: 'sacks',         side: 'bottom' },
+};
+
 export function calcStatRankingBonuses(
   rosters: Map<string, RosterEntry[]>,
   seasonStats: Map<string, TeamSeasonStats>,
   isPreview: boolean,
   rawSettings: ScoringSettings,
   currentWeek = 0,
+  manualBonuses: ManualBonus[] = [],
 ): Map<string, StatRankingBonus[]> {
   const settings = normalizeScoring(rawSettings);
   const result = new Map<string, StatRankingBonus[]>();
@@ -275,6 +291,12 @@ export function calcStatRankingBonuses(
 
   const allDraftedIds = new Set<string>();
   rosters.forEach(roster => roster.forEach(t => allDraftedIds.add(t.team_id)));
+
+  // Hand-entered stat bonuses win over the calculated ones (no double count).
+  const manualStat = new Set(manualBonuses.flatMap(b => {
+    const m = STAT_BONUS_TYPE_TO_CATEGORY[b.type];
+    return m ? [`${b.user_id}|${b.team_id}|${m.cat}|${m.side}`] : [];
+  }));
 
   const bottomFloorActive = currentWeek <= BOTTOM_STAT_FLOOR_LAST_WEEK;
 
@@ -322,11 +344,13 @@ export function calcStatRankingBonuses(
       rosters.forEach((roster, userId) => {
         const team = roster.find(t => t.team_id === entry.id);
         if (!team) return;
+        if (manualStat.has(`${userId}|${entry.id}|${stat}|${isTop ? 'top' : 'bottom'}`)) return;
 
         result.get(userId)!.push({
           team_id:   entry.id,
           team_name: team.team_name,
           stat,
+          side:      isTop ? 'top' : 'bottom',
           rank,
           points:    pts,
           value:     entry.val as number,
@@ -356,7 +380,7 @@ export function buildLeaderboard(
   benchPicks: BenchPick[] = [],
 ): LeaderboardEntry[] {
   const rosters = currentRosters(members, draftPicks, freeAgencyMoves, currentWeek);
-  const statBonuses = calcStatRankingBonuses(rosters, seasonStats, !confChampComplete, settings, currentWeek);
+  const statBonuses = calcStatRankingBonuses(rosters, seasonStats, !confChampComplete, settings, currentWeek, manualBonuses);
 
   return members
     .map(member => {

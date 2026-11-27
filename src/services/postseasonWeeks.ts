@@ -40,5 +40,24 @@ export function seasonYearOf(startDate: string | null | undefined, fallbackYear:
   return d.getUTCMonth() <= 1 ? d.getUTCFullYear() - 1 : d.getUTCFullYear();
 }
 
+// True once every regular-season game (through the conference championships)
+// of every given team has been played, and at least one exists. Lets
+// season-end bonuses lock by themselves instead of waiting for a
+// commissioner to advance the league's current week.
+export function isRegularSeasonComplete(
+  gameData: Record<string, Record<number, { completed?: boolean }>>,
+  teamIds: Iterable<string>,
+): boolean {
+  let any = false;
+  for (const id of teamIds) {
+    for (const [w, g] of Object.entries(gameData[id] ?? {})) {
+      if (Number(w) > REGULAR_SEASON_LAST_WEEK) continue;
+      any = true;
+      if (!g.completed) return false;
+    }
+  }
+  return any;
+}
+
 // 0..LAST_SCORED_WEEK, the full range a league can score.
 export const ALL_WEEKS: number[] = Array.from({ length: LAST_SCORED_WEEK + 1 }, (_, i) => i);

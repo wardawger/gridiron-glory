@@ -7,28 +7,10 @@ import type {
 } from '../../types';
 import { BONUS_LABELS, normalizeScoring } from '../../types';
 import { rosterAtWeek } from '../../services/roster';
-import { scoreGame, spreadPointsForOutcome } from '../../services/scoring';
+import { scoreGame, spreadPointsForOutcome, STAT_BONUS_TYPE_TO_CATEGORY } from '../../services/scoring';
 import { DialogShell } from '../ui/DialogShell';
 
 const WEEKS = ALL_WEEKS; // the full scored range, including conf-champ, bowl, and playoff weeks
-
-// The 10 stat-ranking BonusTypes default their award points from the
-// Scoring tab's "Statistical Ranking Bonuses" settings (the single source
-// of truth for those values) rather than from bonus_points — the naming
-// isn't a simple string transform (e.g. top3_int -> def_ints, not "int"s),
-// so it needs an explicit lookup.
-const STAT_BONUS_TYPE_TO_CATEGORY: Partial<Record<BonusType, { cat: StatBonusCategory; side: 'top' | 'bottom' }>> = {
-  top3_qbr:             { cat: 'qbr',           side: 'top' },
-  top3_rushing_td:      { cat: 'rushing_tds',   side: 'top' },
-  top3_receiving_td:    { cat: 'receiving_tds', side: 'top' },
-  top3_int:             { cat: 'def_ints',      side: 'top' },
-  top3_sacks:           { cat: 'sacks',         side: 'top' },
-  bottom3_qbr:          { cat: 'qbr',           side: 'bottom' },
-  bottom3_rushing_td:   { cat: 'rushing_tds',   side: 'bottom' },
-  bottom3_receiving_td: { cat: 'receiving_tds', side: 'bottom' },
-  bottom3_int:          { cat: 'def_ints',      side: 'bottom' },
-  bottom3_sacks:        { cat: 'sacks',         side: 'bottom' },
-};
 
 type SpreadResult = 'covered' | 'missed' | 'push';
 
