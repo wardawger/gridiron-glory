@@ -76,6 +76,21 @@ async function sbPatch(table, id, patch) {
   if (!res.ok) throw new Error(`Supabase PATCH ${table} failed: ${res.status} ${await res.text()}`);
 }
 
+// Atomically take ownership of a pending claim: the status filter makes the
+// UPDATE succeed for exactly one caller, so two overlapping runs (a retried
+// or doubled scheduled invocation) can never both process the same claim.
+// Returns true only for the run that won it.
+async function sbClaimPending(id, patch) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/waiver_claims?id=eq.${id}&status=eq.pending`, {
+    method: 'PATCH',
+    headers: sbHeaders({ Prefer: 'return=representation' }),
+    body: JSON.stringify(patch),
+  });
+  if (!res.ok) throw new Error(`Supabase CLAIM waiver_claims failed: ${res.status} ${await res.text()}`);
+  const rows = await res.json();
+  return Array.isArray(rows) && rows.length > 0;
+}
+
 // ── Timezone helpers ─────────────────────────────────────────────────────
 
 function computeLocalParts(tz, date) {
@@ -356,8 +371,19 @@ async function processLeague(league, scoring, dueAt) {
     }
 
     if (winner) {
+      // Claim it first. If another run already took it, skip the whole group
+      // — that run owns the move, the roster change, and the cancellations.
+      const won = await sbClaimPending(winner.id, {
+        status: 'processed',
+        processed_at: now,
+        priority_snapshot: priorityValue.get(winner.user_id) ?? null,
+      });
+      if (!won) continue;
+
       const penaltyPoints = scoring.fa_penalty_enabled ? -Math.abs(scoring.fa_penalty_points) : 0;
-      const moveRow = await sbInsert('free_agency_moves', {
+      let moveRow;
+      try {
+        moveRow = await sbInsert('free_agency_moves', {
         league_id:                league.id,
         user_id:                  winner.user_id,
         week:                     league.current_week,
@@ -370,7 +396,13 @@ async function processLeague(league, scoring, dueAt) {
         added_team_logo:          winner.added_team_logo,
         added_team_conference:    winner.added_team_conference,
         penalty_points:           penaltyPoints,
-      });
+        });
+      } catch (e) {
+        // Give the claim back so the next run retries instead of leaving a
+        // "processed" claim with no move behind it.
+        await sbPatch('waiver_claims', winner.id, { status: 'pending', processed_at: null, priority_snapshot: null });
+        throw e;
+      }
 
       const myRoster = rosters.get(winner.user_id) ?? [];
       const newRoster = myRoster.filter(t => t.team_id !== winner.dropped_team_id);
@@ -383,22 +415,17 @@ async function processLeague(league, scoring, dueAt) {
       teamOwner.delete(winner.dropped_team_id);
       teamOwner.set(winner.added_team_id, winner.user_id);
 
-      await sbPatch('waiver_claims', winner.id, {
-        status: 'processed',
-        processed_at: now,
-        priority_snapshot: priorityValue.get(winner.user_id) ?? null,
-        resulting_move_id: moveRow.id,
-      });
+      await sbPatch('waiver_claims', winner.id, { resulting_move_id: moveRow.id });
       processedCount++;
 
       for (const claim of group) {
         if (claim.id === winner.id) continue;
-        await sbPatch('waiver_claims', claim.id, { status: 'cancelled', processed_at: now });
+        await sbClaimPending(claim.id, { status: 'cancelled', processed_at: now });
         cancelledCount++;
       }
     } else {
       for (const claim of group) {
-        await sbPatch('waiver_claims', claim.id, { status: 'cancelled', processed_at: now });
+        await sbClaimPending(claim.id, { status: 'cancelled', processed_at: now });
         cancelledCount++;
       }
     }
