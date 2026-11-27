@@ -132,6 +132,9 @@ export interface ScoringSettings {
   // scores every week (today's behavior). starters_count + bench_count
   // must always equal the league's max_teams_per_user.
   bench_enabled: boolean;
+  // The app moves current_week forward by itself as each week's games finish.
+  // Commissioners can still set the week by hand; turning this off stops it.
+  auto_advance_weeks: boolean;
   starters_count: number;
   bench_count: number;
 }
@@ -194,6 +197,7 @@ export const DEFAULT_SCORING: ScoringSettings = {
   // placeholder (every league that turns this on sets its own real split
   // summing to its own max_teams_per_user); it's never read while disabled.
   bench_enabled: false,
+  auto_advance_weeks: true,
   starters_count: 10,
   bench_count: 0,
 };

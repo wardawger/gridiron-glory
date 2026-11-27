@@ -187,6 +187,7 @@ export function AdminPanel({
           trophySnapshot={trophySnapshot}
           onSendInvite={onSendInvite}
           onUpdateWeek={onUpdateWeek}
+          onUpdateScoring={onUpdateScoring}
           onUpdateDraftSchedule={onUpdateDraftSchedule}
           onUpdateMaxTeams={onUpdateMaxTeams}
           onUpdateMemberRole={onUpdateMemberRole}

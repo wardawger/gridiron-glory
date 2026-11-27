@@ -1,7 +1,8 @@
 import { useState, useMemo, useId } from 'react';
 import { LAST_SCORED_WEEK } from '../../services/postseasonWeeks';
 import { Shield, UserPlus, Copy, Check, Trash2, Mail, RotateCcw, AlertTriangle, Loader2, Archive, CalendarClock, Clock, Users, ChevronDown, Minus, Plus } from 'lucide-react';
-import type { League, LeagueMember, LeagueRole, SeasonHistoryEntry, TrophySnapshot, Invite } from '../../types';
+import type { League, LeagueMember, LeagueRole, SeasonHistoryEntry, TrophySnapshot, Invite, ScoringSettings } from '../../types';
+import { normalizeScoring } from '../../types';
 import { Avatar } from '../ui/Avatar';
 import { Toggle } from '../ui/Toggle';
 import { DialogShell } from '../ui/DialogShell';
@@ -15,6 +16,7 @@ interface Props {
   trophySnapshot: TrophySnapshot;
   onSendInvite: (email: string) => Promise<{ token?: string; emailSent?: boolean; error?: string }>;
   onUpdateWeek: (week: number) => void | Promise<void>;
+  onUpdateScoring: (s: ScoringSettings) => Promise<{ error?: string } | void>;
   onUpdateDraftSchedule: (scheduledAt: string | null) => Promise<{ error?: string }>;
   onUpdateMaxTeams: (maxTeams: number) => Promise<{ error?: string }>;
   onUpdateMemberRole: (userId: string, role: LeagueRole) => Promise<{ error?: string }>;
@@ -41,7 +43,7 @@ function isoToLocalInput(iso: string | null): string {
 
 export function MembersTab({
   league, currentUserId, members, invites, finalStandings, trophySnapshot,
-  onSendInvite, onUpdateWeek, onUpdateDraftSchedule, onUpdateMaxTeams, onUpdateMemberRole, onRemoveMember, onResetDraft, onDeleteLeague, onEndSeason,
+  onSendInvite, onUpdateWeek, onUpdateScoring, onUpdateDraftSchedule, onUpdateMaxTeams, onUpdateMemberRole, onRemoveMember, onResetDraft, onDeleteLeague, onEndSeason,
 }: Props) {
   const uid = useId();
   const [inviteEmail, setEmail] = useState('');
@@ -214,6 +216,8 @@ export function MembersTab({
     setShowDeleteModal(false);
     setDeleting(false);
   };
+
+  const autoAdvance = normalizeScoring(league.scoring).auto_advance_weeks;
 
   const changeWeek = async (next: number) => {
     if (weekUpdating || next < MIN_WEEK || next > MAX_WEEK) return;
@@ -504,6 +508,22 @@ export function MembersTab({
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
+      </div>
+
+      {/* Auto-advance */}
+      <div className="card p-5 flex items-center justify-between gap-4">
+        <div>
+          <p className="font-medium text-white" id={`${uid}-auto-week-label`}>Advance weeks automatically</p>
+          <p className="text-xs text-turf-500">
+            Moves to the next week once every game in the current one is final (Sunday mornings in-season). You can still set the week by hand.
+          </p>
+        </div>
+        <Toggle
+          id={`${uid}-auto-week`}
+          label="Advance weeks automatically"
+          checked={autoAdvance}
+          onChange={() => onUpdateScoring({ ...normalizeScoring(league.scoring), auto_advance_weeks: !autoAdvance })}
+        />
       </div>
 
       {/* End Season */}
