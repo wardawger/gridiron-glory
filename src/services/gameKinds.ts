@@ -36,17 +36,16 @@ export function classifyGame(g: any, postseason: boolean): GameKind {
   if (postseason) {
     return fromText(notes) ?? 'bowl';
   }
-  // Regular-season feed: a conference championship is an FBS-vs-FBS
-  // conference game whose notes name a "Championship" (excluding the
-  // lower-division NCAA championship rounds CFBD also lists).
+  // Regular-season feed: a conference championship is an FBS-vs-FBS game
+  // whose notes name a "Championship". CFBD marks these conferenceGame=false
+  // (verified on the 2026 title games), so that flag can't be required.
+  // Lower-division NCAA championship rounds CFBD also lists are excluded.
   const homeClass = String(g?.homeClassification ?? g?.home_classification ?? '').toLowerCase();
   const awayClass = String(g?.awayClassification ?? g?.away_classification ?? '').toLowerCase();
-  const conf = g?.conferenceGame ?? g?.conference_game;
   if (
     /championship/i.test(notes)
     && !/division|ncaa|fcs|playoff|cfp|national/i.test(notes)
     && homeClass === FBS && awayClass === FBS
-    && conf !== false
   ) return 'conference_championship';
   return 'regular';
 }

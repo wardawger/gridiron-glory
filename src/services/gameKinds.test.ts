@@ -26,6 +26,13 @@ describe('classifyGame', () => {
     expect(classifyGame({ ...base, notes: 'SEC Championship Game' }, false)).toBe('conference_championship');
   });
 
+  it('detects real 2026 CFBD title games, which are flagged conferenceGame=false', () => {
+    const base = { homeClassification: 'fbs', awayClassification: 'fbs', conferenceGame: false };
+    for (const notes of ['Conference USA Championship', 'Sun Belt Championship', 'Edward Jones Big 12 Championship', 'Pac-12 Championship', 'Mountain West Championship', 'ACC Championship', 'MAC Championship', 'SEC Championship', 'Big Ten Championship', 'American Championship'])
+      expect(classifyGame({ ...base, notes }, false)).toBe('conference_championship');
+    expect(classifyGame({ ...base, conferenceGame: true, notes: null }, false)).toBe('regular');
+  });
+
   it('does not mistake lower-division playoffs or ordinary games', () => {
     const base = { homeClassification: 'fbs', awayClassification: 'fbs', conferenceGame: true };
     expect(classifyGame({ ...base, notes: 'Division II Championship - First Round' }, false)).toBe('regular');
