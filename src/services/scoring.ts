@@ -1,7 +1,7 @@
 import type {
   ScoringSettings, GameResult, WeeklyScore, ScoreBreakdown,
   LeaderboardEntry, LeagueMember, RosterEntry, CaptainPick,
-  GameData, ManualBonus, TeamSeasonStats, StatRankingBonus, BonusType, StatBonusCategory,
+  GameData, ManualBonus, TeamSeasonStats, StatRankingBonus, BonusType, StatBonusCategory, CaptainPenalty,
   SpreadPick, DraftPick, FreeAgencyMove, ScoreCorrection, BenchPick,
 } from '../types';
 import { isCaptainEligibleGame } from './gameKinds';
@@ -363,6 +363,42 @@ export function calcStatRankingBonuses(
   return result;
 }
 
+// Season-end deductions for not captaining every rostered team. Counts a team
+// as captained if the manager ever picked it. Per-team: each never-captained
+// team costs the configured points. Forfeit: if any team went uncaptained,
+// every captain bonus earned all season (the extra above 1x) is removed.
+export function calcCaptainPenalties(
+  roster: RosterEntry[],
+  userCaptainPicks: CaptainPick[],
+  weekly: WeeklyScore[],
+  settings: ScoringSettings,
+): CaptainPenalty[] {
+  if (settings.captain_max_per_week <= 0) return [];
+  if (!settings.captain_penalty_per_team_enabled && !settings.captain_forfeit_all_enabled) return [];
+
+  const captained = new Set(userCaptainPicks.map(p => p.team_id));
+  const missed = roster.filter(t => !captained.has(t.team_id));
+  if (missed.length === 0) return [];
+
+  const out: CaptainPenalty[] = [];
+  if (settings.captain_penalty_per_team_enabled && settings.captain_penalty_per_team_points > 0) {
+    for (const t of missed) {
+      out.push({ kind: 'per_team', team_id: t.team_id, team_name: t.team_name, points: -Math.abs(settings.captain_penalty_per_team_points) });
+    }
+  }
+  if (settings.captain_forfeit_all_enabled) {
+    let extra = 0;
+    for (const w of weekly) {
+      for (const b of w.breakdown) {
+        if (!b.is_captain || b.is_benched || b.captain_multiplier <= 1 || !b.game) continue;
+        extra += scoreGame(b.game, settings, true, b.captain_multiplier) - scoreGame(b.game, settings, false);
+      }
+    }
+    if (extra !== 0) out.push({ kind: 'forfeit_all', team_id: null, team_name: 'All captain points', points: -extra });
+  }
+  return out;
+}
+
 export function buildLeaderboard(
   members: LeagueMember[],
   draftPicks: DraftPick[],
@@ -378,6 +414,9 @@ export function buildLeaderboard(
   currentWeek = 0,
   totalWeeks = LAST_SCORED_WEEK,
   benchPicks: BenchPick[] = [],
+  // True once the season is over (or when archiving it): applies the
+  // season-end captain penalties. Off while the season is still running.
+  applySeasonEndRules = false,
 ): LeaderboardEntry[] {
   const rosters = currentRosters(members, draftPicks, freeAgencyMoves, currentWeek);
   const statBonuses = calcStatRankingBonuses(rosters, seasonStats, !confChampComplete, settings, currentWeek, manualBonuses);
@@ -397,6 +436,10 @@ export function buildLeaderboard(
       const weeklyTotal = weekly.reduce((s, w) => s + w.points, 0);
       const userBonuses = manualBonuses.filter(b => b.user_id === member.user_id);
       const bonusPoints = userBonuses.reduce((s, b) => s + b.points, 0);
+      const captainPenalties = applySeasonEndRules
+        ? calcCaptainPenalties(roster, captainPicks.filter(p => p.user_id === member.user_id), weekly, settings)
+        : [];
+      const captainPenaltyPoints = captainPenalties.reduce((s, p) => s + p.points, 0);
       const statPoints = (statBonuses.get(member.user_id) ?? [])
         .reduce((s, b) => s + b.points, 0);
 
@@ -405,10 +448,12 @@ export function buildLeaderboard(
         display_name:  member.display_name,
         avatar_type:   member.avatar_type,
         avatar_value:  member.avatar_value,
-        total_points:  weeklyTotal + bonusPoints + statPoints,
+        total_points:  weeklyTotal + bonusPoints + statPoints + captainPenaltyPoints,
         weekly_scores: weekly,
         bonus_points:  bonusPoints,
         bonuses:       userBonuses,
+        captain_penalties: captainPenalties,
+        captain_penalty_points: captainPenaltyPoints,
         stat_bonuses:  statBonuses.get(member.user_id) ?? [],
         stat_points:   statPoints,
         roster,

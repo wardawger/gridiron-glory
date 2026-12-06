@@ -105,7 +105,8 @@ export function AdminPanel({
     const board = buildLeaderboard(
       members, draftPicks, captainPicks, gameData,
       league.scoring, allBonuses, seasonStats, true, spreadPicks,
-      freeAgencyMoves, scoreCorrections, league.current_week, LAST_SCORED_WEEK, benchPicks
+      freeAgencyMoves, scoreCorrections, league.current_week, LAST_SCORED_WEEK, benchPicks,
+      true, // archiving the season: apply season-end captain penalties
     );
     return board.map((e, i) => ({
       user_id: e.user_id, display_name: e.display_name,

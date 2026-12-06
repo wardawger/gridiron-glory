@@ -146,6 +146,21 @@ export function LeagueSettingsPage({ league, members }: Props) {
         </div>
       )}
 
+      {(scoring.captain_penalty_per_team_enabled || scoring.captain_forfeit_all_enabled) && (
+        <div className="card p-5 space-y-2">
+          <h3 className="font-medium text-white text-sm">Captain Every Team</h3>
+          <p className="text-xs text-turf-500">Applied when the season ends. A team counts as captained if you captained it in any week.</p>
+          <ul className="text-sm text-turf-300 space-y-1 list-disc pl-5">
+            {scoring.captain_penalty_per_team_enabled && (
+              <li>−{scoring.captain_penalty_per_team_points} point{scoring.captain_penalty_per_team_points === 1 ? '' : 's'} for each team you never captained.</li>
+            )}
+            {scoring.captain_forfeit_all_enabled && (
+              <li>If any team goes uncaptained, you lose all your captain bonus points for the season.</li>
+            )}
+          </ul>
+        </div>
+      )}
+
       {/* Bench */}
       {scoring.bench_enabled && (
         <div className="card p-5 space-y-3">

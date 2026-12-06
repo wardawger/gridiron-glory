@@ -123,3 +123,42 @@ describe('leaderboard bonus breakdown', () => {
     expect(board.find(e => e.user_id === 'u2')!.bonuses).toHaveLength(1);
   });
 });
+
+describe('season-end captain penalties', () => {
+  const picks = [
+    { team_id: 'A', team_name: 'Alpha', user_id: 'u1', team_conference: 'SEC', team_logo: '' },
+    { team_id: 'C', team_name: 'Charlie', user_id: 'u1', team_conference: 'SEC', team_logo: '' },
+    { team_id: 'B', team_name: 'Bravo', user_id: 'u2', team_conference: 'ACC', team_logo: '' },
+  ] as any;
+  const win = { week: 3, result: 'W', completed: true, opponent: 'X', opponent_id: 'x', opponent_rank: null, is_g6_opponent: false };
+  const gameData: any = { A: { 3: win }, C: {}, B: {} };
+  const captains = [{ user_id: 'u1', team_id: 'A', week: 3, locked_multiplier: 2 }] as any;
+  const run = (over: any, apply = true) => buildLeaderboard(
+    members, picks, captains, gameData, normalizeScoring({ ...DEFAULT_SCORING, ...over }), [], new Map(), true,
+    [], [], [], 15, 22, [], apply,
+  );
+
+  it('does nothing until the season-end rules apply, or when both are off', () => {
+    expect(run({ captain_penalty_per_team_enabled: true }, false).find(e => e.user_id === 'u1')!.captain_penalties).toEqual([]);
+    expect(run({}).find(e => e.user_id === 'u1')!.captain_penalties).toEqual([]);
+  });
+  it('deducts the configured points for each never-captained team', () => {
+    const base = run({}).find(e => e.user_id === 'u1')!.total_points;
+    const e = run({ captain_penalty_per_team_enabled: true, captain_penalty_per_team_points: 3 }).find(x => x.user_id === 'u1')!;
+    expect(e.captain_penalties.map(p => [p.team_name, p.points])).toEqual([['Charlie', -3]]);
+    expect(e.total_points).toBe(base - 3);
+  });
+  it('removes every captain bonus when any team went uncaptained', () => {
+    const base = run({}).find(e => e.user_id === 'u1')!;
+    const e = run({ captain_forfeit_all_enabled: true }).find(x => x.user_id === 'u1')!;
+    // A win scores 1 normally, 2 captained, so the captain bonus is 1.
+    expect(e.captain_penalty_points).toBe(-1);
+    expect(e.total_points).toBe(base.total_points - 1);
+  });
+  it('spares a manager who captained every team', () => {
+    const all = [...captains, { user_id: 'u1', team_id: 'C', week: 4, locked_multiplier: 2 }] as any;
+    const e = buildLeaderboard(members, picks, all, gameData, normalizeScoring({ ...DEFAULT_SCORING, captain_penalty_per_team_enabled: true, captain_forfeit_all_enabled: true }), [], new Map(), true, [], [], [], 15, 22, [], true)
+      .find(x => x.user_id === 'u1')!;
+    expect(e.captain_penalties).toEqual([]);
+  });
+});

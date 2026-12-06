@@ -102,6 +102,11 @@ export interface ScoringSettings {
   // Advisory only: surfaces which rostered teams have never been captained.
   // Deliberately not enforced anywhere in scoring or pick validation.
   captain_require_all_teams: boolean;
+  // Season-end penalties for managers who never captained every rostered
+  // team. Either, both, or neither may be on; both apply once the season ends.
+  captain_penalty_per_team_enabled: boolean;
+  captain_penalty_per_team_points: number;   // entered as a positive number
+  captain_forfeit_all_enabled: boolean;      // wipe all captain bonus points for the season
   spread_allow_against_pick: boolean; // let users pick a team to NOT cover, not just to cover
   spread_miss_penalty_enabled: boolean; // override the miss penalty below instead of using the negated cover reward
   spread_miss_penalty_points: number;   // flat points subtracted on a miss when the override above is on (entered as a positive number)
@@ -162,6 +167,9 @@ export const DEFAULT_SCORING: ScoringSettings = {
   captain_max_per_team_season: 2,
   captain_min_effective_week: 0,
   captain_require_all_teams: false,
+  captain_penalty_per_team_enabled: false,
+  captain_penalty_per_team_points: 2,
+  captain_forfeit_all_enabled: false,
   spread_allow_against_pick: false,
   spread_miss_penalty_enabled: false,
   spread_miss_penalty_points: 2,
@@ -682,6 +690,15 @@ export interface ScoreBreakdown {
   game: GameResult | null;
 }
 
+// A season-end deduction for not captaining every team (see the
+// captain_penalty_* / captain_forfeit_all settings).
+export interface CaptainPenalty {
+  kind: 'per_team' | 'forfeit_all';
+  team_id: string | null;
+  team_name: string;
+  points: number; // negative
+}
+
 export interface LeaderboardEntry {
   user_id: string;
   display_name: string;
@@ -693,6 +710,8 @@ export interface LeaderboardEntry {
   // The individual bonuses behind bonus_points (commissioner-entered and
   // app-calculated), so the standings can explain the total.
   bonuses: ManualBonus[];
+  captain_penalties: CaptainPenalty[];
+  captain_penalty_points: number;
   stat_bonuses: StatRankingBonus[];
   stat_points: number;
   roster: RosterEntry[];

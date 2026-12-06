@@ -44,7 +44,8 @@ export function HomePage({
     () => buildLeaderboard(
       members, draftPicks, captainPicks, gameData,
       league.scoring, manualBonuses, seasonStats, confChampComplete, spreadPicks,
-      freeAgencyMoves, scoreCorrections, league.current_week, LAST_SCORED_WEEK, benchPicks
+      freeAgencyMoves, scoreCorrections, league.current_week, LAST_SCORED_WEEK, benchPicks,
+      league.current_week >= LAST_SCORED_WEEK, // season over: apply season-end captain penalties
     ),
     [members, draftPicks, captainPicks, gameData, league.scoring, manualBonuses, seasonStats, confChampComplete, spreadPicks, freeAgencyMoves, scoreCorrections, league.current_week, benchPicks]
   );

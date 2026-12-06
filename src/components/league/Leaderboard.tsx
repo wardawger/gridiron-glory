@@ -1177,7 +1177,7 @@ export function Leaderboard({ entries, currentWeek, userId, confChampComplete, d
                       onOpenGameModal={setGameScoreModal}
                     />
 
-                    {entry.bonuses.length > 0 && (
+                    {(entry.bonuses.length > 0 || entry.captain_penalties.length > 0) && (
                       <div>
                         <p className="text-xs text-turf-500 uppercase tracking-wide mb-2">Bonus Breakdown</p>
                         <div className="border-t border-turf-800/50">
@@ -1198,6 +1198,15 @@ export function Leaderboard({ entries, currentWeek, userId, confChampComplete, d
                                 <span className={`font-mono tabular-nums flex-shrink-0 w-10 text-right ${b.points > 0 ? 'text-amber-500' : 'text-red-300'}`}>{signed(b.points)}</span>
                               </div>
                             ))}
+                          {entry.captain_penalties.map((p, i) => (
+                            <div key={`pen-${i}`} className="flex items-center gap-2 py-1 border-b border-turf-800/50 last:border-b-0">
+                              <span className="text-turf-300 truncate min-w-0 flex-1">
+                                {p.kind === 'forfeit_all' ? 'All captain points removed' : <>{p.team_name} <span className="text-turf-500">· </span>Never captained</>}
+                              </span>
+                              <span className="text-turf-600 text-xs flex-shrink-0">Captain penalty</span>
+                              <span className="font-mono tabular-nums flex-shrink-0 w-10 text-right text-red-300">{signed(p.points)}</span>
+                            </div>
+                          ))}
                         </div>
                       </div>
                     )}

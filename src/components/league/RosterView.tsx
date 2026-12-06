@@ -344,7 +344,8 @@ export function RosterView({
     selectedWeek >= scoring.captain_min_effective_week &&
     weekCaptainCount < captainMin;
   // Advisory only — nothing blocks a season ending with these unused.
-  const neverCaptained = scoring.captain_require_all_teams
+  const captainPenaltyOn = scoring.captain_penalty_per_team_enabled || scoring.captain_forfeit_all_enabled;
+  const neverCaptained = (scoring.captain_require_all_teams || captainPenaltyOn)
     ? roster.filter(e => !myCaptainPicks.some(p => p.team_id === e.team_id))
     : [];
 
@@ -998,6 +999,7 @@ export function RosterView({
               {neverCaptained.length > 0 && (
                 <p className="text-xs text-turf-500">
                   Not yet captained this season: {neverCaptained.map(e => e.team_name).join(', ')}
+                  {captainPenaltyOn && ' — captain every team before the season ends or you’ll be penalized.'}
                 </p>
               )}
             </div>

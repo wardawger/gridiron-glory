@@ -278,6 +278,55 @@ export function ScoringTab({ league, teams, onUpdateScoring }: Props) {
             onChange={() => setScoring(prev => ({ ...prev, captain_require_all_teams: !prev.captain_require_all_teams }))}
           />
         </div>
+
+        <div className="space-y-3 pt-2 border-t border-turf-800">
+          <div>
+            <p className="text-sm text-white">Penalties For Not Captaining Every Team</p>
+            <p className="text-xs text-turf-500 mt-0.5">
+              Applied once the season ends. A team counts as captained if the manager captained it in any week.
+              Turn on either or both.
+            </p>
+          </div>
+
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm text-white">Deduct points per uncaptained team</p>
+              <p className="text-xs text-turf-500 mt-0.5">Each team on a manager’s final roster that was never captained costs them the points below.</p>
+            </div>
+            <SwitchRow
+              id={`${uid}-cap-pen-team`}
+              name="Deduct points per uncaptained team"
+              checked={scoring.captain_penalty_per_team_enabled}
+              onChange={() => setScoring(prev => ({ ...prev, captain_penalty_per_team_enabled: !prev.captain_penalty_per_team_enabled }))}
+            />
+          </div>
+          {scoring.captain_penalty_per_team_enabled && (
+            <ScoreField
+              label="Points Deducted Per Team"
+              min={0}
+              step={0.5}
+              value={scoring.captain_penalty_per_team_points}
+              onChange={v => setScoring(prev => ({ ...prev, captain_penalty_per_team_points: Math.abs(v) }))}
+              description={`Enter as a positive number — each uncaptained team costs ${scoring.captain_penalty_per_team_points} point${scoring.captain_penalty_per_team_points === 1 ? '' : 's'}`}
+            />
+          )}
+
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm text-white">Remove all captain points if any team went uncaptained</p>
+              <p className="text-xs text-turf-500 mt-0.5">
+                A manager who ends the season with even one team never captained loses every captain bonus
+                they earned all season (the points above a normal game).
+              </p>
+            </div>
+            <SwitchRow
+              id={`${uid}-cap-forfeit`}
+              name="Remove all captain points if any team went uncaptained"
+              checked={scoring.captain_forfeit_all_enabled}
+              onChange={() => setScoring(prev => ({ ...prev, captain_forfeit_all_enabled: !prev.captain_forfeit_all_enabled }))}
+            />
+          </div>
+        </div>
       </div>
 
       {/* Postseason bonus points */}
