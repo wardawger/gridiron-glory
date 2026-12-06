@@ -106,3 +106,20 @@ describe('stat bonuses', () => {
     expect(isRegularSeasonComplete({}, ['A'])).toBe(false);
   });
 });
+
+import { buildLeaderboard } from './scoring';
+
+describe('leaderboard bonus breakdown', () => {
+  it('exposes each manager\'s individual bonuses alongside the total', () => {
+    const bonuses = [
+      { id: 'a', user_id: 'u1', type: 'win_cc', team_id: 'A', team_name: 'Alpha', points: 10, awarded_by: 'auto' },
+      { id: 'b', user_id: 'u1', type: 'fulmer_cup', team_id: 'A', team_name: 'Alpha', points: -2, awarded_by: 'x' },
+      { id: 'c', user_id: 'u2', type: 'win_bowl', team_id: 'B', team_name: 'Bravo', points: 5, awarded_by: 'auto' },
+    ] as any;
+    const board = buildLeaderboard(members, draftPicks, [], {}, scoring, bonuses, new Map(), true);
+    const u1 = board.find(e => e.user_id === 'u1')!;
+    expect(u1.bonuses.map(b => b.id)).toEqual(['a', 'b']);
+    expect(u1.bonus_points).toBe(8);
+    expect(board.find(e => e.user_id === 'u2')!.bonuses).toHaveLength(1);
+  });
+});

@@ -7,7 +7,7 @@ import {
 } from 'recharts';
 import { Crown, TrendingUp, TrendingDown, Star, ChevronDown, ChevronRight } from 'lucide-react';
 import type { LeaderboardEntry, DraftPick, APRanking, CfbTeam, ScoringSettings, SpreadPick, GameResult, StatBonusCategory, WeeklyScore } from '../../types';
-import { STAT_BONUS_LABELS, STAT_BONUS_CATEGORIES } from '../../types';
+import { STAT_BONUS_LABELS, STAT_BONUS_CATEGORIES, BONUS_LABELS } from '../../types';
 import { computeAnalytics, scalePosition, tierFor } from '../../services/analytics';
 import type { RosterAnalytics, MetricTier } from '../../services/analytics';
 import { Avatar } from '../ui/Avatar';
@@ -1176,6 +1176,31 @@ export function Leaderboard({ entries, currentWeek, userId, confChampComplete, d
                       teamsById={teamsById}
                       onOpenGameModal={setGameScoreModal}
                     />
+
+                    {entry.bonuses.length > 0 && (
+                      <div>
+                        <p className="text-xs text-turf-500 uppercase tracking-wide mb-2">Bonus Breakdown</p>
+                        <div className="border-t border-turf-800/50">
+                          {[...entry.bonuses]
+                            .sort((a, b) => a.team_name.localeCompare(b.team_name) || b.points - a.points)
+                            .map(b => (
+                              <div key={b.id} className="flex items-center gap-2 py-1 border-b border-turf-800/50 last:border-b-0">
+                                {b.team_id && (
+                                  <TeamLogo src={teamsById.get(b.team_id)?.logo} alt="" fallbackName={b.team_name} size={24} className="flex-shrink-0" />
+                                )}
+                                <span className="text-turf-300 truncate min-w-0 flex-1">
+                                  {b.team_name ? <>{b.team_name} <span className="text-turf-500">· </span></> : null}
+                                  {BONUS_LABELS[b.type] ?? b.type}
+                                </span>
+                                <span className="text-turf-600 text-xs flex-shrink-0">
+                                  {b.awarded_by === 'auto' ? 'Calculated' : 'Entered'}
+                                </span>
+                                <span className={`font-mono tabular-nums flex-shrink-0 w-10 text-right ${b.points > 0 ? 'text-amber-500' : 'text-red-300'}`}>{signed(b.points)}</span>
+                              </div>
+                            ))}
+                        </div>
+                      </div>
+                    )}
 
                     {includeStatBonuses && entry.stat_bonuses.length > 0 && (
                       <div>

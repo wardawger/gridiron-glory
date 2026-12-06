@@ -395,9 +395,8 @@ export function buildLeaderboard(
       }
 
       const weeklyTotal = weekly.reduce((s, w) => s + w.points, 0);
-      const bonusPoints = manualBonuses
-        .filter(b => b.user_id === member.user_id)
-        .reduce((s, b) => s + b.points, 0);
+      const userBonuses = manualBonuses.filter(b => b.user_id === member.user_id);
+      const bonusPoints = userBonuses.reduce((s, b) => s + b.points, 0);
       const statPoints = (statBonuses.get(member.user_id) ?? [])
         .reduce((s, b) => s + b.points, 0);
 
@@ -409,6 +408,7 @@ export function buildLeaderboard(
         total_points:  weeklyTotal + bonusPoints + statPoints,
         weekly_scores: weekly,
         bonus_points:  bonusPoints,
+        bonuses:       userBonuses,
         stat_bonuses:  statBonuses.get(member.user_id) ?? [],
         stat_points:   statPoints,
         roster,

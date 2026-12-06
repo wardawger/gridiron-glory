@@ -690,6 +690,9 @@ export interface LeaderboardEntry {
   total_points: number;
   weekly_scores: WeeklyScore[];
   bonus_points: number;
+  // The individual bonuses behind bonus_points (commissioner-entered and
+  // app-calculated), so the standings can explain the total.
+  bonuses: ManualBonus[];
   stat_bonuses: StatRankingBonus[];
   stat_points: number;
   roster: RosterEntry[];
