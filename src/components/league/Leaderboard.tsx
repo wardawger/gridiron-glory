@@ -821,17 +821,17 @@ export function Leaderboard({ entries, currentWeek, userId, confChampComplete, d
     [entries, draftPicks, rankings]
   );
 
-  // Off by default: the bar graph and standings list read as pure game
-  // performance (wins/losses/spread/captain) unless a manager opts into
-  // seeing the statistical-ranking bonuses layered on top. Re-sorts by
+  // On by default, since the stat bonuses are real points once locked. A
+  // manager can switch them off to see pure game performance (wins/losses/
+  // spread/captain); that choice lives in the URL as bonuses=0. Re-sorts by
   // whichever total is on screen, so rank always matches what's displayed.
-  const [includeStatBonuses, setIncludeStatBonusesState] = useState(searchParams.get('bonuses') === '1');
+  const [includeStatBonuses, setIncludeStatBonusesState] = useState(searchParams.get('bonuses') !== '0');
   const setIncludeStatBonuses = (updater: boolean | ((v: boolean) => boolean)) => {
     setIncludeStatBonusesState(prev => {
       const next = typeof updater === 'function' ? (updater as (v: boolean) => boolean)(prev) : updater;
       setSearchParams(sp => {
         const n = new URLSearchParams(sp);
-        if (next) n.set('bonuses', '1'); else n.delete('bonuses');
+        if (next) n.delete('bonuses'); else n.set('bonuses', '0');
         return n;
       }, { replace: true });
       return next;
